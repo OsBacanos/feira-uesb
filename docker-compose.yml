@@ -1,0 +1,12 @@
+include:
+  - ./feira-uesb-backend/docker-compose.yml
+
+services:
+  frontend:
+    extends:
+      file: ./feira-uesb-frontend/docker-compose.yml
+      service: frontend
+    depends_on:
+      - api
+    environment:
+      FEIRA_API_URL: ${FEIRA_API_URL:-http://api:7070}
