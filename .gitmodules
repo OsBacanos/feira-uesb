@@ -1,0 +1,6 @@
+[submodule "feira-uesb-backend"]
+	path = feira-uesb-backend
+	url = git@github.com:OsBacanos/feira-uesb-backend.git
+[submodule "feira-uesb-frontend"]
+	path = feira-uesb-frontend
+	url = git@github.com:OsBacanos/feira-uesb-frontend.git
