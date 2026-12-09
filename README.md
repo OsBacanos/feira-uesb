@@ -7,7 +7,7 @@ Repositório de integração do sistema da **Feira Comunitária da UESB**, reuni
 - `feira-uesb-backend/`: submódulo com a API REST (`/api/v1`), scripts SQL de criação do banco, `Dockerfile` e `docker-compose.yml` do backend + PostgreSQL.
 - `feira-uesb-frontend/`: submódulo com a interface web em Next.js, `Dockerfile` e `docker-compose.yml` do frontend.
 - `docker-compose.yml`: orquestração integrada que importa o backend (`include`) e estende o frontend (`extends`), conectando as aplicações pela rede interna do Docker.
-- `seed.sql`: dados iniciais opcionais para testes locais (organizador padrão, categorias e uma edição futura da feira).
+- `seed.sql`: dados iniciais idempotentes para testes e apresentação (organizadores, feirantes, categorias, edições da feira, barracas, produtos, reservas em todos os status e logs de auditoria).
 
 ---
 
@@ -21,7 +21,7 @@ Repositório de integração do sistema da **Feira Comunitária da UESB**, reuni
 ### 1. Clonar o repositório com os submódulos
 
 ```bash
-git clone --recurse-submodules <URL_DO_REPOSITORIO>
+git clone --recurse-submodules https://github.com/OsBacanos/feira-uesb.git
 cd feira-uesb
 ```
 
@@ -39,18 +39,37 @@ docker compose up -d --build
 
 Na primeira execução, o PostgreSQL executa automaticamente os scripts de criação do esquema (`Script.sql` e `002_catalogo.sql`).
 
-### 3. Popular dados iniciais (recomendado para testes)
+### 3. Popular dados iniciais (recomendado para testes e apresentação)
 
-O banco inicia vazio. Como o cadastro de novos organizadores exige autenticação de um organizador existente, execute o script `seed.sql` para criar o primeiro organizador, três categorias ativas (`Alimentos`, `Artesanato`, `Bebidas`) e uma edição futura da feira:
+O banco inicia vazio. Como o cadastro de novos organizadores exige autenticação de um organizador existente, execute o script `seed.sql` para popular um cenário completo de demonstração (2 organizadores, 4 feirantes, 6 categorias — 5 ativas e 1 inativa —, 3 edições futuras da feira, 7 barracas em todos os status, 12 produtos, 6 reservas cobrindo todos os status e 4 logs de auditoria):
 
 ```bash
 docker compose exec -T db psql -U postgres -d feira_comunitaria_uesb < seed.sql
 ```
 
-Credenciais do organizador criado pelo `seed.sql`:
+O script é idempotente e pode ser executado novamente sem duplicar registros.
 
-- **E-mail:** `organizador@uesb.edu.br`
-- **Senha:** `Admin@123`
+**Contas criadas pelo `seed.sql`** (senha padrão de todas as contas: `Admin@123`):
+
+| Perfil | E-mail | Observações para demonstração |
+| :--- | :--- | :--- |
+| Organizador | `organizador@uesb.edu.br` | Organizador UESB |
+| Organizador | `carla.mendes@uesb.edu.br` | Prof. Carla Mendes |
+| Feirante | `maria.feirante@uesb.edu.br` | 2 barracas aprovadas: **Sabores do Sertão** (com reservas ativas) e **Cantinho do Café & Caldo** (sem reservas, pronta para testar remoção) |
+| Feirante | `joao.feirante@uesb.edu.br` | **Horta Agroecológica Conquista** (`APROVADA`) + **Doceria da Praça** (`PENDENTE`) |
+| Feirante | `ana.feirante@uesb.edu.br` | **Ateliê Barro & Fibra** (`APROVADA`) + **Banca de Bijuterias** (`REJEITADA`) |
+| Feirante | `lucas.feirante@uesb.edu.br` | **Sucos Naturais do Campus** (`PENDENTE`) |
+
+**Reservas de demonstração criadas pelo `seed.sql`:**
+
+| Código de retirada | Status inicial | Uso sugerido |
+| :--- | :--- | :--- |
+| `UESB-1001` | `PENDENTE` | Testar **pagamento presencial** ou **cancelamento** (Sabores do Sertão) |
+| `UESB-1002` | `PAGA` | Testar **confirmação de retirada** (Sabores do Sertão) |
+| `UESB-1003` | `RETIRADA` | Exemplo de fluxo concluído (Horta Agroecológica Conquista) |
+| `UESB-1004` | `CANCELADA` | Exemplo de reserva cancelada |
+| `UESB-1005` | `EXPIRADA` | Exemplo de reserva expirada |
+| `UESB-1006` | `PENDENTE` (vencida) | Expirada automaticamente pelo agendador de expiração do backend |
 
 ### 4. Acessar as aplicações
 
@@ -93,13 +112,13 @@ A aplicação possui três perfis de uso: **Visitante**, **Feirante** e **Organi
 
 ### Fluxo rápido de demonstração
 
-1. Execute o `seed.sql` (ou entre como organizador e cadastre uma data de feira e uma categoria ativa).
-2. Acesse `http://localhost:3012/cadastro`, crie uma conta de **feirante** e faça login em `/entrar`.
-3. Na área do feirante, clique para **solicitar uma nova barraca** escolhendo a data da feira e a categoria.
-4. Entre como **organizador** (`organizador@uesb.edu.br` / `Admin@123`) e **aprove a barraca** na fila de solicitações.
-5. Volte à conta do **feirante** e **cadastre produtos** na barraca aprovada.
-6. Abra o **catálogo público** (`/`), selecione o produto e faça uma **reserva**.
-7. Na área do feirante em **Reservas**, registre o **pagamento presencial** e confirme a **retirada** usando o código gerado na reserva.
+1. Execute o `seed.sql` para carregar o catálogo, contas, barracas, reservas e logs iniciais.
+2. Abra o **catálogo público** (`http://localhost:3012/`), filtre por edição ou categoria, visualize um produto e faça uma **reserva** como visitante.
+3. Entre como **organizador** (`organizador@uesb.edu.br` / `Admin@123`), **aprove ou rejeite** as barracas pendentes (**Doceria da Praça** e **Sucos Naturais do Campus**) e confira o histórico em **Auditoria**.
+4. Entre como **feirante** (`maria.feirante@uesb.edu.br` / `Admin@123`):
+   - Em **Minhas barracas**, teste a **remoção** da barraca **Cantinho do Café & Caldo** (sem reservas ativas) ou tente remover **Sabores do Sertão** (bloqueada com erro por possuir reservas ativas).
+   - Em **Produtos**, gerencie estoque, preço e visibilidade (há 1 produto inativo de exemplo em **Sabores do Sertão**).
+   - Em **Reservas**, registre o **pagamento presencial** ou **cancelamento** da reserva `UESB-1001` (`PENDENTE`) e confirme a **retirada** da reserva `UESB-1002` (`PAGA`).
 
 ---
 
@@ -120,7 +139,7 @@ Não precisa de cadastro para navegar ou reservar produtos:
 - **Cadastro (`/cadastro`):** informe nome completo, e-mail, telefone e senha.
   - *Regra de senha:* entre 8 e 128 caracteres, contendo pelo menos **1 letra maiúscula** e **1 caractere especial** (ex.: `Feira@2026`).
 - **Login (`/entrar`):** autentica com e-mail e senha e redireciona para `/feirante`.
-- **Minhas barracas (`/feirante` e `/feirante/nova-barraca`):** visualize suas barracas e solicite participação em uma edição da feira. Novas barracas entram com status `PENDENTE` até avaliação da organização.
+- **Minhas barracas (`/feirante` e `/feirante/nova-barraca`):** visualize suas barracas, solicite participação em uma edição da feira (novas barracas entram com status `PENDENTE` até avaliação da organização) ou **remova** uma barraca que não possua reservas ativas (os produtos vinculados são inativados automaticamente).
 - **Produtos (`/feirante/produtos` e `/feirante/produtos/novo`):** cadastre novos produtos vinculados às suas barracas, edite preço, estoque, descrição, categoria e link da foto, ou alterne a visibilidade (**Ocultar/Exibir produto**).
 - **Reservas (`/feirante/reservas`):** filtre reservas por status ou produto e gerencie a entrega:
   - Em reservas `PENDENTE`: **Registrar pagamento presencial** (muda para `PAGA`) ou **Cancelar reserva** (devolve a quantidade ao estoque).
